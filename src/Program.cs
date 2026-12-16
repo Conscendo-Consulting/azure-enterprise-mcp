@@ -3,12 +3,16 @@ using Credits;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using ModelContextProtocol.AspNetCore;
 
-var desk = new CreditDesk(TimeProvider.System, [new("ORD-42", Program.Account, 1200, 2)]);
-if (args is ["--demo"])
+var demo = args is ["--demo"];
+var ledger = Environment.GetEnvironmentVariable(demo ? "DEMO_LEDGER" : "CREDIT_LEDGER");
+using var snapshot = string.IsNullOrWhiteSpace(ledger) ? null : new ProposalFile(ledger);
+var desk = new CreditDesk(TimeProvider.System, [new("ORD-42", Program.Account, 1200, 2)], snapshot);
+if (demo)
 {
     var request = desk.Propose(Program.Account, "rep", "ORD-42", 800);
     Console.WriteLine(request);
-    Console.WriteLine(desk.Approve(Program.Account, "lead", request.OrderId, request.Id, request.Cents));
+    if (request.Receipt is null && (request.Approval is null || request.Approval.Expires <= DateTimeOffset.UtcNow))
+        Console.WriteLine(desk.Approve(Program.Account, "lead", request.OrderId, request.Id, request.Cents, request.Revision));
     Console.WriteLine(desk.Issue(Program.Account, "rep", request.OrderId, request.Id));
     return;
 }
@@ -38,12 +42,28 @@ builder.Services.AddMcpServer()
 
 var app = builder.Build();
 app.MapMcp("/mcp").RequireAuthorization("Representative");
-app.MapPost("/approvals", (Review review, ClaimsPrincipal user, ILogger<Program> log) =>
+app.MapGet("/proposals/{orderId}/{id:guid}", (string orderId, Guid id) =>
 {
     try
     {
-        var approved = desk.Approve(Program.Account, user.FindFirstValue("oid")!,
-            review.OrderId, review.ProposalId, review.Cents);
+        var proposal = desk.Inspect(Program.Account, orderId, id);
+        return Results.Ok(new { Proposal = proposal, Order = desk.Lookup(Program.Account, orderId) });
+    }
+    catch (CreditDenied)
+    {
+        return Results.NotFound();
+    }
+}).RequireAuthorization("Supervisor");
+
+app.MapPost("/approvals", (Review review, ClaimsPrincipal user, ILogger<Program> log) =>
+{
+    if (string.IsNullOrWhiteSpace(review.OrderId))
+        return Results.BadRequest();
+
+    try
+    {
+        var approved = desk.Approve(Program.Account, Guid.Parse(user.FindFirstValue("oid")!).ToString(),
+            review.OrderId, review.ProposalId, review.Cents, review.Revision);
         log.LogInformation("Approved proposal {ProposalId}", approved.Id);
         return Results.Ok(approved);
     }
@@ -54,7 +74,7 @@ app.MapPost("/approvals", (Review review, ClaimsPrincipal user, ILogger<Program>
 }).RequireAuthorization("Supervisor");
 app.Run();
 
-public sealed record Review(string OrderId, Guid ProposalId, int Cents);
+public sealed record Review(string OrderId, Guid ProposalId, int Cents, [property: System.Text.Json.Serialization.JsonRequired] int Revision);
 
 public partial class Program
 {
