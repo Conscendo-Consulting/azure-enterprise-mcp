@@ -9,11 +9,21 @@ public sealed record Proposal(Guid Id, string OrderId, int Cents, string Request
 public sealed class CreditDenied(string reason) : Exception(reason);
 
 /// <summary>One process owns the synthetic order book. All transitions share one lock.</summary>
-public sealed class CreditDesk(TimeProvider clock, IEnumerable<Order> orders, ProposalFile? snapshot = null)
+public sealed class CreditDesk
 {
-    private readonly Dictionary<string, Order> _orders = orders.ToDictionary(o => o.Id);
-    private Dictionary<string, Proposal> _proposals = snapshot?.Load() ?? [];
+    private readonly Dictionary<string, Order> _orders;
+    private readonly TimeProvider _clock;
+    private readonly ProposalFile? _snapshot;
+    private Dictionary<string, Proposal> _proposals;
     private readonly Lock _gate = new();
+
+    public CreditDesk(TimeProvider clock, IEnumerable<Order> orders, ProposalFile? snapshot = null)
+    {
+        _clock = clock;
+        _orders = orders.ToDictionary(o => o.Id);
+        _snapshot = snapshot;
+        _proposals = snapshot?.Load(_orders) ?? [];
+    }
 
     public Order Lookup(string account, string orderId) =>
         !string.IsNullOrWhiteSpace(orderId) && _orders.TryGetValue(orderId, out var order) && order.Account == account
@@ -49,7 +59,7 @@ public sealed class CreditDesk(TimeProvider clock, IEnumerable<Order> orders, Pr
             if (proposal.Cents != cents || proposal.RequestedBy == supervisor || proposal.Receipt != null)
                 throw new CreditDenied("Approval rejected.");
 
-            var now = clock.GetUtcNow();
+            var now = _clock.GetUtcNow();
             // A delayed delivery must never turn an expired decision into fresh consent.
             if (proposal.Revision != revision || proposal.Approval?.Expires > now)
                 throw new CreditDenied("Refresh the proposal before approving.");
@@ -74,7 +84,7 @@ public sealed class CreditDesk(TimeProvider clock, IEnumerable<Order> orders, Pr
             if (proposal.Receipt is { } previous)
                 return previous;
 
-            var now = clock.GetUtcNow();
+            var now = _clock.GetUtcNow();
             if (proposal.Approval is null || proposal.Approval.Expires <= now)
                 throw new CreditDenied("Independent approval required.");
 
@@ -88,7 +98,7 @@ public sealed class CreditDesk(TimeProvider clock, IEnumerable<Order> orders, Pr
     {
         // Publish the new state only after persistence succeeds.
         var next = new Dictionary<string, Proposal>(_proposals) { [proposal.OrderId] = proposal };
-        snapshot?.Save(next);
+        _snapshot?.Save(next, _orders);
         _proposals = next;
         return proposal;
     }
