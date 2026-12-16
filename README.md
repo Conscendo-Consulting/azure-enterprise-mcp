@@ -8,6 +8,11 @@ A shipment arrived two days late. A representative asks an assistant for an $8 c
 
 This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a synthetic receipt in memory. No money moves.
 
+![Bind supervisor approval to the reviewed proposal revision](docs/architecture.svg)
+
+<details>
+<summary>Follow the workflow step by step</summary>
+
 ```mermaid
 sequenceDiagram
     participant A as Representative via MCP
@@ -17,12 +22,16 @@ sequenceDiagram
     S-->>A: Proposal ID
     A->>S: issue_credit
     S-->>A: Denied
-    H->>S: POST /approvals with order, ID and cents
+    H->>S: GET proposal and order
+    S-->>H: Shipping fee, requester, amount and revision
+    H->>S: POST /approvals with reviewed revision
     A->>S: issue_credit
     S-->>A: Receipt
     A->>S: Retry after lost response
     S-->>A: Same receipt
 ```
+
+</details>
 
 ## Run locally
 
@@ -40,7 +49,8 @@ The console path prints a proposal, an approval and a receipt. For the protocol 
 | --- | --- | --- |
 | `lookup_order` | orderId | Representative |
 | `propose_credit` | orderId, cents | Representative |
-| `POST /approvals` | orderId, proposalId, cents | Supervisor |
+| `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor |
+| `POST /approvals` | orderId, proposalId, cents, revision | Supervisor |
 | `issue_credit` | orderId, proposalId | Original representative |
 
 ## Architecture decisions
@@ -49,6 +59,16 @@ The console path prints a proposal, an approval and a receipt. For the protocol 
 
 **02 · Serialize one transition at a time.** [CreditDesk](src/CreditDesk.cs) owns immutable snapshots, one proposal per order and a clock. Retrying approval cannot extend a live grant. Retrying issuance after expiry returns a completed receipt. The sample intentionally excludes cancellations, split credits and replacement proposals.
 
-**03 · Keep deployment small.** A single Container App exposes stateless MCP over HTTPS and the supervisor endpoint. Session independence does not make the order book durable. Restarting or replacing the app resets it.
+**03 · Keep deployment small.** A single Container App exposes stateless MCP over HTTPS and the supervisor endpoint. Session independence does not make the order book durable. The Azure sample resets on restart. For a local restart exercise, run the following in Bash and compare receipt IDs. Use a private local directory.
+
+```bash
+export DEMO_LEDGER="$(mktemp -d)/sample.ledger"
+dotnet run --project src -- --demo
+dotnet run --project src -- --demo
+```
+
+## Further reading
+
+[Decision record](docs/decision-001.md) · [Threat model](docs/threat-model.md) · [Release notes](CHANGELOG.md) · [MIT and asset terms](NOTICE.md)
 
 [Deploy, operate and tear down](docs/operations.md) · [Engineering guide](AGENTS.md) · [conscendo](https://conscendoconsulting.com/)

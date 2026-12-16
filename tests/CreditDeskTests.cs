@@ -19,7 +19,33 @@ public class CreditDeskTests
     }
 
     private Receipt Issue() => _desk.Issue("north", "rep", "42", _request.Id);
-    private Proposal Approve() => _desk.Approve("north", "lead", "42", _request.Id, 800);
+    private Proposal Approve() => _desk.Approve("north", "lead", "42", _request.Id, 800, 0);
+
+    [Fact]
+    public void RestartPreservesTheOriginalReceipt()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "test.ledger");
+            Receipt Run()
+            {
+                using var file = new ProposalFile(path);
+                var desk = new CreditDesk(_clock, [new("42", "north", 1200, 2)], file);
+                var proposal = desk.Propose("north", "rep", "42", 800);
+                if (proposal.Approval == null)
+                    desk.Approve("north", "lead", "42", proposal.Id, 800, 0);
+                return desk.Issue("north", "rep", "42", proposal.Id);
+            }
+            var first = Run();
+            _clock.Now = _clock.Now.AddDays(1);
+            Assert.Equal(first, Run());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 
     [Theory]
     [InlineData("south", "42", 800)]
@@ -34,9 +60,9 @@ public class CreditDeskTests
     public void RequiresIndependentExactApproval()
     {
         Assert.Throws<CreditDenied>(() => Issue());
-        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "rep", "42", _request.Id, 800));
-        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "lead", "42", _request.Id, 799));
-        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "lead", "42", Guid.NewGuid(), 800));
+        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "rep", "42", _request.Id, 800, 0));
+        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "lead", "42", _request.Id, 799, 0));
+        Assert.Throws<CreditDenied>(() => _desk.Approve("north", "lead", "42", Guid.NewGuid(), 800, 0));
         Approve();
         Assert.Throws<CreditDenied>(() => _desk.Issue("north", "other", "42", _request.Id));
     }
@@ -45,8 +71,10 @@ public class CreditDeskTests
     public void ApprovalExpiresAtTheBoundary()
     {
         _clock.Now = Approve().Approval!.Expires;
+        Assert.Throws<CreditDenied>(() => Approve());
         Assert.Throws<CreditDenied>(() => Issue());
-        Approve();
+        var current = _desk.Inspect("north", "42", _request.Id);
+        _desk.Approve("north", "lead", "42", current.Id, 800, current.Revision);
         Assert.Equal("rep", Issue().Agent);
     }
 

@@ -26,7 +26,15 @@ terraform -chdir=infra apply sandbox.tfplan
 terraform -chdir=infra output -raw mcp_url
 ```
 
-Connect a Streamable HTTP MCP client with the representative's bearer token. Propose 800 cents on ORD-42. Have the supervisor independently check the proposal and POST JSON to the same host at `/approvals` with their own bearer token and `{"orderId":"ORD-42","proposalId":"<returned GUID>","cents":800}`. Issue twice and compare receipt IDs.
+Connect a Streamable HTTP MCP client with the representative's bearer token. Propose 800 cents on ORD-42. With a separate supervisor token, call `GET /proposals/ORD-42/{proposalId}`. Compare the requester, shipping fee, delay and proposed amount with the order. After review, POST the following to `/approvals` using the returned ID and current integer revision.
+
+```json
+{"orderId":"ORD-42","proposalId":"<returned GUID>","cents":800,"revision":0}
+```
+
+Expect 200, then 409 for a repeated POST. Wait until expiry to verify that the old request still receives 409. Read again and make a fresh decision at the new revision. Issue twice as the original representative and compare receipt IDs.
+
+For a local HTTP host, set `CREDIT_LEDGER` to a private file ending in `.ledger` before startup. The console demo uses `DEMO_LEDGER` separately. Never share their paths. Use one process per file and keep the same account, tenant and order configuration. Stop the process before backing up the snapshot. The Terraform example uses memory only.
 
 ## What changes in production?
 

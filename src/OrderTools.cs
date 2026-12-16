@@ -8,7 +8,7 @@ namespace Credits;
 public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context)
 {
     private ClaimsPrincipal Caller => context.HttpContext!.User;
-    private string Agent => Caller.FindFirstValue("oid")!;
+    private string Agent => Guid.Parse(Caller.FindFirstValue("oid")!).ToString();
 
     [McpServerTool(Name = "lookup_order"), Description("Read shipping cost in USD cents and days late.")]
     public Order Lookup(string orderId) => desk.Lookup(Program.Account, orderId);
