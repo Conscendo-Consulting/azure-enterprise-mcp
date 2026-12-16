@@ -1,4 +1,4 @@
-![conscendo](docs/conscendo.svg)
+![conscendo](docs/conscendo.png)
 
 # Who can approve a shipping credit?
 
