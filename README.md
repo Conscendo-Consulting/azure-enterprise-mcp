@@ -1,2 +1,54 @@
-# azure-enterprise-mcp
-A shipping credit workflow with scoped MCP tools, independent approval and replay-safe receipts.
+![conscendo](docs/conscendo.svg)
+
+# Who can approve a shipping credit?
+
+[![Verify](https://github.com/Conscendo-Consulting/azure-enterprise-mcp/actions/workflows/verify.yml/badge.svg)](https://github.com/Conscendo-Consulting/azure-enterprise-mcp/actions/workflows/verify.yml) [![Terraform](https://github.com/Conscendo-Consulting/azure-enterprise-mcp/actions/workflows/infra.yml/badge.svg)](https://github.com/Conscendo-Consulting/azure-enterprise-mcp/actions/workflows/infra.yml)
+
+A shipment arrived two days late. A representative asks an assistant for an $8 credit against a $12 shipping fee. The assistant can propose and issue a credit. A separate supervisor must authorize the exact amount before issuance. Approval lasts five minutes.
+
+This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a synthetic receipt in memory. No money moves.
+
+```mermaid
+sequenceDiagram
+    participant A as Representative via MCP
+    participant S as Credit desk
+    participant H as Supervisor via HTTP
+    A->>S: propose_credit ORD-42, 800 cents
+    S-->>A: Proposal ID
+    A->>S: issue_credit
+    S-->>A: Denied
+    H->>S: POST /approvals with order, ID and cents
+    A->>S: issue_credit
+    S-->>A: Receipt
+    A->>S: Retry after lost response
+    S-->>A: Same receipt
+```
+
+## Run locally
+
+Install the .NET 10 SDK. No tenant or model is needed.
+
+```bash
+dotnet restore --locked-mode
+dotnet test --no-restore
+dotnet run --project src -- --demo
+```
+
+The console path prints a proposal, an approval and a receipt. For the protocol walkthrough, run `dotnet test --filter TransportTests`. It uses a real MCP client against the in-process HTTP host with test-only identities. It checks the tool list, a premature issue attempt, role separation and a successful issue.
+
+| Entry point | Input | Authority |
+| --- | --- | --- |
+| `lookup_order` | orderId | Representative |
+| `propose_credit` | orderId, cents | Representative |
+| `POST /approvals` | orderId, proposalId, cents | Supervisor |
+| `issue_credit` | orderId, proposalId | Original representative |
+
+## Architecture decisions
+
+**01 · Keep approval outside the tool catalog.** [OrderTools](src/OrderTools.cs) accepts business inputs. [The HTTP host](src/Program.cs) takes the actor from the validated token and binds this installation to one account. Even a user holding both roles cannot approve their own proposal. No prompt can extend the policy.
+
+**02 · Serialize one transition at a time.** [CreditDesk](src/CreditDesk.cs) owns immutable snapshots, one proposal per order and a clock. Retrying approval cannot extend a live grant. Retrying issuance after expiry returns a completed receipt. The sample intentionally excludes cancellations, split credits and replacement proposals.
+
+**03 · Keep deployment small.** A single Container App exposes stateless MCP over HTTPS and the supervisor endpoint. Session independence does not make the order book durable. Restarting or replacing the app resets it.
+
+[Deploy, operate and tear down](docs/operations.md) · [Engineering guide](AGENTS.md) · [conscendo](https://conscendoconsulting.com/)
