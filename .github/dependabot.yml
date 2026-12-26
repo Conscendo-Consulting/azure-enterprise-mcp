@@ -28,3 +28,10 @@ updates:
     groups:
       compatible:
         update-types: ["minor", "patch"]
+  - package-ecosystem: "docker"
+    directory: "/src"
+    schedule:
+      interval: "monthly"
+    groups:
+      compatible:
+        update-types: ["minor", "patch"]

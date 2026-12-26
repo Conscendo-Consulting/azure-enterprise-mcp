@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added mock-provider Terraform tests for HTTPS ingress, the single replica and pinned images. Dependabot now watches the container base images.
+
 ## 0.2.1
 
 - Check the saved account, order, shipping fee and delay before restoring proposals.
