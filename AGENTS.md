@@ -8,3 +8,7 @@ Keep one end-to-end business scenario runnable from a clean checkout. Use synthe
 - Run Terraform format, init without a backend, validate and test in infra. Review plans in a dedicated sandbox. Keep credentials, state, payloads and deployment output out of source control.
 - Pull requests should describe the observable change, evidence, risk and rollback. Label simulated behavior explicitly. Tag releases using semantic versioning once the documented checks pass.
 - After changing a package, run `dotnet restore --force-evaluate` at the repository root and commit both lock files. The test lock file also records the application packages.
+
+## Dependabot
+
+After a successful Terraform PR run, the default branch workflow checks the signed Dependabot commit and queues a squash merge only if every dependency is a patch or minor update. Required checks, CodeQL and branch currency still apply. Review major, unclassified, conflicting or multi-commit updates manually. Rebase stale PRs through Dependabot so it can regenerate its signed commit. To pause automation, disable the Dependabot auto-merge workflow and cancel any pending auto-merges.
