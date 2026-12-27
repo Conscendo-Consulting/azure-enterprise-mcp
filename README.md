@@ -18,10 +18,7 @@ This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a syn
 | **Left out** | A billing API, uncertain payment outcomes and replacing a proposal. |
 | **Status** | An illustrative example with synthetic data, not client work. CI tests run offline and against mocks and do not deploy to Azure. |
 
-**From conscendo**
-- [Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) is the fuller design behind this sample.
-- [An enterprise agent with delegated tools](https://conscendoconsulting.com/insights/enterprise-agents/) applies the same rule: the system that owns the transaction authorizes it.
-- [MCP server development](https://conscendoconsulting.com/services/business-mcp-servers/) and [AI application security](https://conscendoconsulting.com/services/ai-security/) describe how we deliver it.
+[Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) is the fuller design behind this sample.
 
 ![Bind supervisor approval to the reviewed proposal revision](docs/architecture.svg)
 
@@ -67,10 +64,12 @@ The console demo uses synthetic actors and bypasses HTTP authentication. It prin
 | Entry point | Input | Authority |
 | --- | --- | --- |
 | `lookup_order` returns the shipping fee, days late, maximum credit and policy version | orderId | Representative with `Orders.Access` |
-| `propose_credit` replies `awaiting approval` | orderId, cents | Representative with `Orders.Access` |
+| `propose_credit` returns `awaiting approval`, `approved` or `issued` | orderId, cents | Representative with `Orders.Access` |
 | `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor with `Orders.Approve` |
 | `POST /approvals` | orderId, proposalId, cents, revision | Supervisor with `Orders.Approve` |
 | `issue_credit` | orderId, proposalId | Original representative with `Orders.Access` |
+
+**Upgrading an MCP client?** Remove `account` from the required fields in your `lookup_order` response schema. The server still checks the account. Use `maxCreditCents` for the eligible amount and `policyVersion` to identify the rule. An identical `propose_credit` retry returns the current status. An expired approval returns to `awaiting approval` unless the credit was already issued.
 
 ## Architecture decisions
 
@@ -94,6 +93,11 @@ This sample keeps the approval boundary and retry behavior of [the fuller design
 - A "confirmation pending" result and reconciliation for uncertain payments.
 - A signed approval. Approval is held by the server and checked against the proposal, amount, revision and expiry.
 - Currency handling beyond US cents, or a way to reject or replace a proposal.
+
+## From conscendo
+
+- [An enterprise agent with delegated tools](https://conscendoconsulting.com/insights/enterprise-agents/) applies the same rule: the system that owns the transaction authorizes it.
+- [MCP server development](https://conscendoconsulting.com/services/business-mcp-servers/) and [AI application security](https://conscendoconsulting.com/services/ai-security/) describe how we deliver it.
 
 ## Further reading
 
