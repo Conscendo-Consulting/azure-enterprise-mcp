@@ -51,7 +51,7 @@ public class TransportTests
 
     [Theory]
     [InlineData("Other", "11111111-1111-1111-1111-111111111111")]
-    [InlineData("Orders.Access", "invalid")]
+    [InlineData("Orders.Approve", "invalid")]
     [InlineData("missing", "11111111-1111-1111-1111-111111111111")]
     public async Task InvalidClaimsPreventReview(string scope, string id)
     {
@@ -121,7 +121,7 @@ public class TransportTests
         Assert.Contains($"Proposal {proposal.Id} for 800 cents returned to {agentId}", audit);
         Assert.Contains($"Proposal {proposal.Id} for 800 cents approved by {supervisorId} at revision 1", audit);
         Assert.Contains($"Receipt {receipt.Id} for proposal {proposal.Id} returned to {agentId}", audit);
-        Assert.Contains($"Refused issue_credit for {agentId}: Independent approval required.", audit);
+        Assert.Contains($"Refused issue_credit for proposal {proposal.Id} by {agentId}: Independent approval required.", audit);
         Assert.Contains($"Refused propose_credit for {agentId}: A different proposal already exists.", audit);
         Assert.Contains($"Refused approval of proposal {proposal.Id} by {proposal.RequestedBy}: Approval rejected.", audit);
     }

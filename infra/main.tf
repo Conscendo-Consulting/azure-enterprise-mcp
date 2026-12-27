@@ -23,7 +23,7 @@ resource "azurerm_log_analytics_workspace" "demo" {
   resource_group_name = azurerm_resource_group.demo.name
   sku                 = "PerGB2018"
   retention_in_days   = 30
-  daily_quota_gb      = 1 # Caps sandbox cost. Logs are dropped once it is reached.
+  daily_quota_gb      = 1 # Ingestion can exceed the quota before collection pauses until reset.
 }
 
 resource "azurerm_container_app_environment" "demo" {

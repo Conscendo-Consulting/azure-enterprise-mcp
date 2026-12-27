@@ -29,10 +29,10 @@ public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, IL
         var receipt = desk.Issue(Program.Account, Agent.ToString(), orderId, proposalId);
         log.LogInformation("Receipt {ReceiptId} for proposal {ProposalId} returned to {Caller}", receipt.Id, proposalId, Agent);
         return receipt;
-    });
+    }, proposalId);
 
     // The SDK hides exception text from clients. A refusal reason is fixed text written for the caller.
-    private T Explain<T>(string tool, Func<T> action)
+    private T Explain<T>(string tool, Func<T> action, Guid? proposalId = null)
     {
         try
         {
@@ -40,7 +40,10 @@ public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, IL
         }
         catch (CreditDenied denied)
         {
-            log.LogWarning("Refused {Tool} for {Caller}: {Reason}", tool, Agent, denied.Message);
+            if (proposalId is Guid id)
+                log.LogWarning("Refused {Tool} for proposal {ProposalId} by {Caller}: {Reason}", tool, id, Agent, denied.Message);
+            else
+                log.LogWarning("Refused {Tool} for {Caller}: {Reason}", tool, Agent, denied.Message);
             throw new McpException(denied.Message);
         }
     }

@@ -43,7 +43,7 @@ For a local HTTP host, set `CREDIT_LEDGER` to a private file ending in `.ledger`
 
 ## Read the audit trail
 
-The server writes one line for each proposal, approval, issue and business refusal, with proposal and caller IDs. It does not log tokens, request bodies or order contents. A retry writes another line with the same proposal or receipt ID. Requests rejected for a missing token, role or scope appear as ASP.NET Core authorization messages. In Azure, query the workspace a few minutes after the request:
+The server writes one line for each proposal, approval, issue and business refusal, with the caller ID and any proposal ID supplied or returned. Refused lookups and rejected proposals have no proposal ID in the request. It does not log tokens, request bodies or order contents. A retry writes another line with the same proposal or receipt ID. Requests rejected for a missing token, role or scope appear as ASP.NET Core authorization messages. In Azure, query the workspace a few minutes after the request:
 
 ```kusto
 ContainerAppConsoleLogs_CL
@@ -52,7 +52,7 @@ ContainerAppConsoleLogs_CL
 | order by TimeGenerated asc
 ```
 
-The sandbox keeps 30 days and stops ingesting at 1 GB a day. Production audit records need a retention period, restricted access and a store that dropped logs cannot silently empty.
+The sandbox retains ingested logs for 30 days. The [1 GB daily cap](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/daily-cap) can be exceeded before ingestion stops. Azure bills for excess ingestion, and the workspace can miss audit events until the daily reset. In production, alert on ingestion gaps and keep a separate, access-controlled audit record with a defined retention period.
 
 ## Upgrade and recovery
 
