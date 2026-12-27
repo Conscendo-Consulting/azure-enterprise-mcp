@@ -6,7 +6,11 @@ A representative may retry a tool call after losing a response. A supervisor may
 
 ## Decision
 
-Keep the approval endpoint outside MCP. A supervisor retrieves the order and proposal directly, confirms the amount, and supplies the observed revision. Each accepted decision advances the revision. A stale write returns 409, including after expiry. To authorize a new grant, fetch the current revision and make a fresh decision.
+Keep the approval endpoint outside MCP. Tool calls require the Representative role and `Orders.Access`. Review and approval require the Supervisor role and `Orders.Approve`. Operators control client grants in Entra. The API checks the role, scope and object ID. An independent approver must have a different object ID from the requester.
+
+Use the proposal ID to correlate approvals, refused issuance attempts and receipts. Logs can have gaps, and a retry can log the same receipt again. Count distinct receipts in the ledger when reconciling outcomes.
+
+A supervisor retrieves the order and proposal directly, confirms the amount, and supplies the observed revision. Each accepted decision advances the revision. A stale write returns 409, including after expiry. To authorize a new grant, fetch the current revision and make a fresh decision.
 
 A single process serializes transitions. With a local snapshot configured, save the next immutable state before exposing it to readers. A write failure propagates and leaves the prior state intact.
 

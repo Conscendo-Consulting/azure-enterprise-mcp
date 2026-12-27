@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+**Before deployment**, configure both identity settings and the new approval grant. The Azure sandbox adds a billable Log Analytics workspace. [Upgrade and recovery](docs/operations.md#upgrade-and-recovery)
 
 - **Action needed**. Approval now requires the `Orders.Approve` scope. Add it to the API registration and grant it only to the approval application.
 - Return the reason for a refused tool call to the agent.

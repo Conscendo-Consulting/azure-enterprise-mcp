@@ -56,11 +56,17 @@ The sandbox retains ingested logs for 30 days. The [1 GB daily cap](https://lear
 
 ## Upgrade and recovery
 
-Supervisors now need the `Orders.Approve` scope. Add it in Entra and grant it to the approval application before deploying this version.
+When upgrading from 0.2.1, grant `Orders.Approve` only to the approval application and obtain a fresh supervisor token. Set `TenantId` and `Audience` to the tenant and API application GUIDs. The HTTP host stops at startup if either setting is missing or malformed.
+
+1. Review the Terraform plan for the new Log Analytics workspace and its ingestion costs. Preserve any required logs before removing a workspace.
+2. Verify that a supervisor token with only `Orders.Access` receives 403 on both review and approval. With the approval application, confirm that a different supervisor can approve the current revision.
+3. Issue the credit twice with the original representative. Check for one receipt ID across both responses and correlate it with the proposal in the [audit trail](#read-the-audit-trail).
+
+If the grant is missing, pause approvals while correcting consent. Reverting to 0.2.1 restores the older shared scope and removes the separate approval check.
 
 Stop the host and back up the ledger before upgrading. A nonempty v0.2.0 ledger lacks the original order details. Inspect it with v0.2.0 and reconcile any issued receipts before starting a fresh synthetic exercise at a new path. Never reissue a credit to reconstruct history. For rollback, use v0.2.0 with its original backup.
 
-If startup rejects a v0.2.1 snapshot, preserve it and compare the order ID, account, fee and delay with the original configuration. Restore that configuration before retrying. A failed write leaves the prior revision in memory. Check directory permissions and disk capacity before retrying.
+If startup rejects a snapshot from v0.2.1 or later, preserve it and compare the order ID, account, fee and delay with the original configuration. Restore that configuration before retrying. A failed write leaves the prior revision in memory. Check directory permissions and disk capacity before retrying.
 
 ## What changes in production?
 
