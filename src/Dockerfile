@@ -5,7 +5,7 @@ RUN dotnet restore --locked-mode
 COPY *.cs ./
 RUN dotnet publish --no-restore -c Release -o /out
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /out .
 USER $APP_UID
