@@ -18,12 +18,17 @@ if (demo)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+// Fail at startup so a misconfigured deployment never looks healthy.
+if (!Guid.TryParse(builder.Configuration["TenantId"], out var tenant) ||
+    !Guid.TryParse(builder.Configuration["Audience"], out var audience))
+    throw new InvalidOperationException("Set TenantId and Audience to GUIDs.");
+
+// One record per line, so each audit entry stays one row in Log Analytics.
+builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 builder.Services.AddSingleton(desk);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
-    var tenant = Guid.Parse(builder.Configuration["TenantId"] ?? "");
-    var audience = Guid.Parse(builder.Configuration["Audience"] ?? "");
     options.Authority = $"https://login.microsoftonline.com/{tenant}/v2.0";
     options.Audience = audience.ToString();
     options.MapInboundClaims = false;
@@ -31,10 +36,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization(options =>
 {
-    foreach (var role in new[] { "Representative", "Supervisor" })
+    // Approval has its own scope, which the agent's client is never granted.
+    foreach (var (role, scope) in new[] { ("Representative", "Orders.Access"), ("Supervisor", "Orders.Approve") })
         options.AddPolicy(role, policy => policy.RequireAuthenticatedUser().RequireRole(role)
             .RequireAssertion(ctx => Guid.TryParse(ctx.User.FindFirstValue("oid"), out _)
-                && ctx.User.FindFirstValue("scp")?.Split(' ').Contains("Orders.Access") == true));
+                && ctx.User.FindFirstValue("scp")?.Split(' ').Contains(scope) == true));
 });
 builder.Services.AddMcpServer()
     .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
@@ -42,15 +48,17 @@ builder.Services.AddMcpServer()
 
 var app = builder.Build();
 app.MapMcp("/mcp").RequireAuthorization("Representative");
-app.MapGet("/proposals/{orderId}/{id:guid}", (string orderId, Guid id) =>
+app.MapGet("/proposals/{orderId}/{id:guid}", (string orderId, Guid id, ClaimsPrincipal user, ILogger<Program> log) =>
 {
     try
     {
         var proposal = desk.Inspect(Program.Account, orderId, id);
         return Results.Ok(new { Proposal = proposal, Order = desk.Lookup(Program.Account, orderId) });
     }
-    catch (CreditDenied)
+    catch (CreditDenied denied)
     {
+        log.LogWarning("Refused review of proposal {ProposalId} by {Caller}: {Reason}",
+            id, Guid.Parse(user.FindFirstValue("oid")!), denied.Message);
         return Results.NotFound();
     }
 }).RequireAuthorization("Supervisor");
@@ -60,15 +68,19 @@ app.MapPost("/approvals", (Review review, ClaimsPrincipal user, ILogger<Program>
     if (string.IsNullOrWhiteSpace(review.OrderId))
         return Results.BadRequest();
 
+    var supervisor = Guid.Parse(user.FindFirstValue("oid")!);
     try
     {
-        var approved = desk.Approve(Program.Account, Guid.Parse(user.FindFirstValue("oid")!).ToString(),
+        var approved = desk.Approve(Program.Account, supervisor.ToString(),
             review.OrderId, review.ProposalId, review.Cents, review.Revision);
-        log.LogInformation("Approved proposal {ProposalId}", approved.Id);
+        log.LogInformation("Proposal {ProposalId} for {Cents} cents approved by {Caller} at revision {Revision}",
+            approved.Id, approved.Cents, supervisor, approved.Revision);
         return Results.Ok(approved);
     }
-    catch (CreditDenied)
+    catch (CreditDenied denied)
     {
+        log.LogWarning("Refused approval of proposal {ProposalId} by {Caller}: {Reason}",
+            review.ProposalId, supervisor, denied.Message);
         return Results.Conflict();
     }
 }).RequireAuthorization("Supervisor");

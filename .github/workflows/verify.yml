@@ -22,3 +22,16 @@ jobs:
       - run: dotnet test --no-restore --configuration Release -warnaserror
       - run: dotnet run --project src -c Release --no-build -- --demo
       - run: docker build -t credits:ci src
+      - name: Start the container and reject an unsigned request
+        run: |
+          docker run -d --name credits -p 8080:8080 \
+            -e TenantId=22222222-2222-2222-2222-222222222222 \
+            -e Audience=33333333-3333-3333-3333-333333333333 credits:ci
+          code=000
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/mcp || true)
+            [ "$code" = 401 ] && break
+            sleep 1
+          done
+          docker logs credits
+          test "$code" = 401
