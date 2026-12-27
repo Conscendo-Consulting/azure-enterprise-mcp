@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added mock-provider Terraform tests for HTTPS ingress, the single replica and pinned images. Dependabot now watches the container base images.
+- Update the MCP C# SDK from 2.4.1 to 2.5.0.
 
 ## 0.2.1
 
