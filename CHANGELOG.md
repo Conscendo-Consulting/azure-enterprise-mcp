@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 · 2026-12-27
 
-- **Client change**. `lookup_order` returns the largest eligible credit and the policy version, and no longer returns the account name. `propose_credit` adds a `status` of `awaiting approval`, `approved` or `issued`.
+**Client migration.** Remove `account` from required `lookup_order` response fields. Read `maxCreditCents` and `policyVersion` instead of calculating eligibility locally. A retry can return `approved` or `issued`. An expired, unused approval returns to `awaiting approval`. Stored proposals need no migration.
+
+- `lookup_order` returns the largest eligible credit and the policy version, and no longer returns the account name. `propose_credit` adds a `status` of `awaiting approval`, `approved` or `issued`.
 - Register the Azure resource providers the deployment needs, which AzureRM 5 no longer does by default.
+- Document the three proposal states and the client migration in the tool guide.
+- Refresh the architecture diagram and link the walkthrough to related design guidance.
+- Enable automatic squash merges for eligible Dependabot patch and minor updates after required checks pass.
 
 ## 0.3.0
 

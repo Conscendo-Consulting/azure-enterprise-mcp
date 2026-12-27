@@ -47,7 +47,7 @@ sequenceDiagram
 
 </details>
 
-**Upgrading to 0.3.0?** Grant `Orders.Approve` only to the supervisor application before deploying. [Upgrade and recovery](docs/operations.md#upgrade-and-recovery)
+**Upgrading from a version before 0.3.0?** Grant `Orders.Approve` only to the supervisor application before deploying. [Upgrade and recovery](docs/operations.md#upgrade-and-recovery)
 
 ## Run locally
 
