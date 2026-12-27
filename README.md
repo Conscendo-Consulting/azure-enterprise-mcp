@@ -33,6 +33,8 @@ sequenceDiagram
 
 </details>
 
+**Upgrading to 0.3.0?** Grant `Orders.Approve` only to the supervisor application before deploying. [Upgrade and recovery](docs/operations.md#upgrade-and-recovery)
+
 ## Run locally
 
 Install the .NET 10 SDK. No tenant or model is needed.
@@ -43,7 +45,7 @@ dotnet test --no-restore
 dotnet run --project src -- --demo
 ```
 
-The console path prints a proposal, an approval and a receipt. For the protocol walkthrough, run `dotnet test --filter TransportTests`. It uses a real MCP client against the in-process HTTP host with test-only identities. It checks the tool list, a premature issue attempt, role separation and a successful issue.
+The console demo uses synthetic actors and bypasses HTTP authentication. It prints a proposal for 800 cents, an approval and a receipt. With the same `DEMO_LEDGER` on a second run, compare the receipt IDs. They should match. For the protocol walkthrough, run `dotnet test --filter TransportTests`. It uses a real MCP client against the in-process HTTP host with test-only identities. It checks the tool list, a premature issue attempt, role separation and a successful issue.
 
 | Entry point | Input | Authority |
 | --- | --- | --- |
@@ -55,7 +57,7 @@ The console path prints a proposal, an approval and a receipt. For the protocol 
 
 ## Architecture decisions
 
-**01 · Keep approval outside the tool catalog.** [OrderTools](src/OrderTools.cs) accepts business inputs. [The HTTP host](src/Program.cs) takes the actor from the validated token and binds this installation to one account. Approval needs the `Orders.Approve` scope, which the agent's client is never granted. Even a user holding both roles cannot approve their own proposal. No prompt can extend the policy.
+**01 · Keep approval outside the tool catalog.** [OrderTools](src/OrderTools.cs) accepts business inputs. [The HTTP host](src/Program.cs) takes the actor from the validated token and binds this installation to one account. Approval needs the `Orders.Approve` scope, which the operator must withhold from the agent client. Even a user holding both roles cannot approve their own proposal. No prompt can extend the policy.
 
 **02 · Serialize one transition at a time.** [CreditDesk](src/CreditDesk.cs) owns immutable snapshots, one proposal per order and a clock. Retrying approval cannot extend a live grant. Retrying issuance after expiry returns a completed receipt. The sample intentionally excludes cancellations, split credits and replacement proposals.
 
@@ -73,6 +75,6 @@ dotnet run --project src -- --demo
 
 ## Further reading
 
-[Decision record](docs/decision-001.md) · [Threat model](docs/threat-model.md) · [Release notes](CHANGELOG.md) · [MIT and asset terms](NOTICE.md)
+[Decision record](docs/decision-001.md) · [Threat model](docs/threat-model.md) · [GitHub releases](https://github.com/Conscendo-Consulting/azure-enterprise-mcp/releases) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md) · [MIT and asset terms](NOTICE.md)
 
 [Deploy, operate and tear down](docs/operations.md) · [Engineering guide](AGENTS.md) · [conscendo](https://conscendoconsulting.com/)
