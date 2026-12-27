@@ -36,6 +36,12 @@ Expect 200, then 409 for a repeated POST. Wait until expiry to verify that the o
 
 For a local HTTP host, set `CREDIT_LEDGER` to a private file ending in `.ledger` before startup. The console demo uses `DEMO_LEDGER` separately. Never share their paths. Use one process per file and keep the same account, tenant and order configuration. Stop the process before backing up the snapshot. The Terraform example uses memory only.
 
+## Upgrade and recovery
+
+Stop the host and back up the ledger before upgrading. A nonempty v0.2.0 ledger lacks the original order details. Inspect it with v0.2.0 and reconcile any issued receipts before starting a fresh synthetic exercise at a new path. Never reissue a credit to reconstruct history. For rollback, use v0.2.0 with its original backup.
+
+If startup rejects a v0.2.1 snapshot, preserve it and compare the order ID, account, fee and delay with the original configuration. Restore that configuration before retrying. A failed write leaves the prior revision in memory. Check directory permissions and disk capacity before retrying.
+
 ## What changes in production?
 
 | Azure Well-Architected pillar | Decision and operational check |
@@ -43,7 +49,7 @@ For a local HTTP host, set `CREDIT_LEDGER` to a private file ending in `.ledger`
 | Reliability | Use a transactional ledger with unique order and receipt keys. Commit an outbox entry with the grant consumption. Reconcile uncertain payment outcomes against the provider before retry. |
 | Security | An agent could substitute an amount or order. Verify both at approval, bind the approving client separately, use per-account entitlements and restrict ingress. For 401 check issuer and audience. For 403 check scope and role. |
 | Operational excellence | Trace proposal IDs across tool calls and approval. Alert on repeated denials. A 409 warrants review of the exact proposal and approver. Never log tokens or tool payloads. |
-| Performance efficiency | The local lock covers only memory operations. Test hot orders and database contention before enabling replicas. |
+| Performance efficiency | With a local ledger, the lock covers serialization, disk flush and file replacement. Test hot orders and database contention before enabling replicas. |
 | Cost optimization | One replica requests 0.25 vCPU and 0.5 GiB. For 30 days budget up to 648,000 vCPU-seconds and 1,296,000 GiB-seconds, plus requests, logs and egress. Apply regional active and idle rates separately. |
 
 If a revision misbehaves, stop issuing credits, reconcile externally recorded outcomes, then restore the prior image digest through Terraform. A rollback cannot restore the sample ledger.
