@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Client change**. `issue_credit` can return `confirmation pending` with no receipt, and `propose_credit` can report that status. The reply adds `proposalId` and `status` and keeps `id`, `agent` and `issued`.
+- Save each billing attempt before calling a fake billing service, and reconcile a lost reply without paying twice.
+- `lookup_order` adds `deliveryDate`.
+
 ## 0.4.0 · 2026-12-27
 
 **Client migration.** Remove `account` from required `lookup_order` response fields. Read `maxCreditCents` and `policyVersion` instead of calculating eligibility locally. A retry can return `approved` or `issued`. An expired, unused approval returns to `awaiting approval`. Stored proposals need no migration.

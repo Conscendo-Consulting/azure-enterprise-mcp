@@ -18,7 +18,7 @@ public class CreditDeskTests
         _request = _desk.Propose("north", "rep", "42", 800);
     }
 
-    private Receipt Issue() => _desk.Issue("north", "rep", "42", _request.Id);
+    private Receipt Issue() => _desk.Issue("north", "rep", "42", _request.Id)!;
     private Proposal Approve() => _desk.Approve("north", "lead", "42", _request.Id, 800, 0);
 
     [Fact]
@@ -35,7 +35,7 @@ public class CreditDeskTests
                 var proposal = desk.Propose("north", "rep", "42", 800);
                 if (proposal.Approval == null)
                     desk.Approve("north", "lead", "42", proposal.Id, 800, 0);
-                return desk.Issue("north", "rep", "42", proposal.Id);
+                return desk.Issue("north", "rep", "42", proposal.Id)!;
             }
             var first = Run();
             _clock.Now = _clock.Now.AddDays(1);

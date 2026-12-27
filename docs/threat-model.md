@@ -10,6 +10,7 @@ The example uses synthetic data. Treat caller input and responses from external 
 | A decision cannot be traced afterward | One log line per proposal, approval, issue and business refusal | Set retention and restrict access to the logs |
 | Old approval arrives after expiry | Compare proposal ID, amount and revision while holding the same lock | Refresh from the supervisor endpoint before deciding again |
 | Client loses an issuance response | Return the original receipt to the requester | Use a transactional payment ledger for external effects |
+| Billing pays and its reply is lost | Save the attempt first, then only look up the proposal ID | Give billing a unique key per account and proposal, and review credits that stay pending |
 | Snapshot is copied or replaced | Optional, local, single-writer file | Restrict filesystem access and use separate directories for each tenant and demo |
 
 ## Verification

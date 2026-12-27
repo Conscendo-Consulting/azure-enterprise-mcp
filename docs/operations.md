@@ -66,6 +66,10 @@ If the grant is missing, pause approvals while correcting consent. Reverting to 
 
 Stop the host and back up the ledger before upgrading. A nonempty v0.2.0 ledger lacks the original order details. Inspect it with v0.2.0 and reconcile any issued receipts before starting a fresh synthetic exercise at a new path. Never reissue a credit to reconstruct history. For rollback, use v0.2.0 with its original backup.
 
+A proposal shown as `confirmation pending` has a saved billing attempt and no receipt. Check billing for the proposal ID before doing anything else. The supervisor endpoint shows the attempt time as `submitted`. This sample has no command to clear it.
+
+Snapshots from 0.4.0 load unchanged. A rollback to 0.4.0 ignores the saved attempt, so reconcile every pending proposal before rolling back.
+
 If startup rejects a snapshot from v0.2.1 or later, preserve it and compare the order ID, account, fee and delay with the original configuration. Restore that configuration before retrying. A failed write leaves the prior revision in memory. Check directory permissions and disk capacity before retrying.
 
 ## What changes in production?

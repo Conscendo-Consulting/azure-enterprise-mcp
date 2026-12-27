@@ -120,6 +120,8 @@ public class TransportTests
         Assert.False(issued.IsError == true);
         var receipt = JsonSerializer.Deserialize<Receipt>(
             Assert.IsType<TextContentBlock>(issued.Content.Single()).Text, JsonSerializerOptions.Web)!;
+        // The receipt keeps its old fields, so a client that reads only those still works.
+        Assert.Contains("\"status\":\"issued\"", Assert.IsType<TextContentBlock>(issued.Content.Single()).Text);
 
         string[] audit;
         lock (_log)

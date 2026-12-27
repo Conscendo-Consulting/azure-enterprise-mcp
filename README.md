@@ -14,8 +14,8 @@ This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a syn
 |---|---|
 | **Decision** | Let the agent propose and issue a credit, and keep approval on a separate endpoint that no tool can reach. |
 | **Tradeoff** | Supervisors need their own application and permission, which is more identity setup than a single client. |
-| **How to check it** | Run `dotnet test`. An early issue is refused, the agent cannot approve and a retry returns one receipt. |
-| **Left out** | A billing API, uncertain payment outcomes and replacing a proposal. |
+| **How to check it** | Run `dotnet test`. An early issue is refused, the agent cannot approve and a lost billing reply ends in one credit. |
+| **Left out** | A real billing API, a reconciliation job and replacing a proposal. |
 | **Status** | An illustrative example with synthetic data, not client work. CI tests run offline and against mocks and do not deploy to Azure. |
 
 [Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) is the fuller design behind this sample.
@@ -28,7 +28,7 @@ This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a syn
 ```mermaid
 sequenceDiagram
     accTitle: Independent approval of a shipping credit
-    accDescr: The first issuance fails. A supervisor approves the reviewed revision and retrying issuance returns the original receipt.
+    accDescr: The first issuance is refused. A supervisor approves, billing's reply is lost and the retry asks billing for the receipt instead of paying again.
     participant A as Representative via MCP
     participant S as Credit desk
     participant H as Supervisor via HTTP
@@ -40,9 +40,15 @@ sequenceDiagram
     S-->>H: Shipping fee, requester, amount and revision
     H->>S: POST /approvals with reviewed revision
     A->>S: issue_credit
-    S-->>A: Receipt
-    A->>S: Retry after lost response
-    S-->>A: Same receipt
+    participant B as Billing (fake)
+    S->>S: Record the attempt
+    S->>B: Apply once per proposal ID
+    B--xS: Reply lost after paying
+    S-->>A: Confirmation pending
+    A->>S: issue_credit
+    S->>B: Look up the proposal ID
+    B-->>S: Receipt
+    S-->>A: Receipt, status issued
 ```
 
 </details>
@@ -59,15 +65,15 @@ dotnet test --no-restore
 dotnet run --project src -- --demo
 ```
 
-The console demo uses synthetic actors and bypasses HTTP authentication. It prints a proposal for 800 cents, an approval and a receipt. With the same `DEMO_LEDGER` on a second run, compare the receipt IDs. They should match. For the protocol walkthrough, run `dotnet test --filter TransportTests`. It uses a real MCP client against the in-process HTTP host with test-only identities. It checks the tool list, a premature issue attempt, role separation and a successful issue.
+The console demo uses synthetic actors and bypasses HTTP authentication. It prints a proposal for 800 cents and an approval, loses billing's first reply, then fetches the receipt and reports one credit. With the same `DEMO_LEDGER` on a second run, compare the receipt IDs. They should match. For the protocol walkthrough, run `dotnet test --filter TransportTests`. It uses a real MCP client against the in-process HTTP host with test-only identities. It checks the tool list, a premature issue attempt, role separation and a successful issue.
 
 | Entry point | Input | Authority |
 | --- | --- | --- |
-| `lookup_order` returns the shipping fee, days late, maximum credit and policy version | orderId | Representative with `Orders.Access` |
-| `propose_credit` returns `awaiting approval`, `approved` or `issued` | orderId, cents | Representative with `Orders.Access` |
+| `lookup_order` returns the delivery date, shipping fee, days late, maximum credit and policy version | orderId | Representative with `Orders.Access` |
+| `propose_credit` returns `awaiting approval`, `approved`, `confirmation pending` or `issued` | orderId, cents | Representative with `Orders.Access` |
 | `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor with `Orders.Approve` |
 | `POST /approvals` | orderId, proposalId, cents, revision | Supervisor with `Orders.Approve` |
-| `issue_credit` | orderId, proposalId | Original representative with `Orders.Access` |
+| `issue_credit` returns `issued` with the receipt, or `confirmation pending` | orderId, proposalId | Original representative with `Orders.Access` |
 
 **Upgrading an MCP client?** Remove `account` from the required fields in your `lookup_order` response schema. The server still checks the account. Use `maxCreditCents` for the eligible amount and `policyVersion` to identify the rule. An identical `propose_credit` retry returns the current status. An expired approval returns to `awaiting approval` unless the credit was already issued.
 
@@ -77,7 +83,9 @@ The console demo uses synthetic actors and bypasses HTTP authentication. It prin
 
 **02 · Serialize one transition at a time.** [CreditDesk](src/CreditDesk.cs) owns immutable snapshots, one proposal per order and a clock. Retrying approval cannot extend a live grant. Retrying issuance after expiry returns a completed receipt. The sample intentionally excludes cancellations, split credits and replacement proposals.
 
-**03 · Keep deployment small.** A single Container App exposes stateless MCP over HTTPS and the supervisor endpoint. Session independence does not make the order book durable. The Azure sample resets on restart. For a local restart exercise, run the following in Bash and compare receipt IDs. Use a private local directory.
+**03 · Never pay twice on an unknown outcome.** The desk saves the attempt before it calls [billing](src/Billing.cs). If the reply is lost, the tool says `confirmation pending`, and every later call only asks billing what happened. If billing never recorded the credit, the proposal stays pending until a person checks. The agent cannot resubmit it.
+
+**04 · Keep deployment small.** A single Container App exposes stateless MCP over HTTPS and the supervisor endpoint. Session independence does not make the order book durable. The Azure sample resets on restart. For a local restart exercise, run the following in Bash and compare receipt IDs. Use a private local directory.
 
 ```bash
 export DEMO_LEDGER="$(mktemp -d)/sample.ledger"
@@ -89,8 +97,8 @@ dotnet run --project src -- --demo
 
 This sample keeps the approval boundary and retry behavior of [the fuller design](https://conscendoconsulting.com/insights/mcp-business-actions/). It does not include:
 
-- A billing API keyed on account and proposal ID, or a limit across several proposals. The order book holds one proposal per order.
-- A "confirmation pending" result and reconciliation for uncertain payments.
+- A real billing API. The ledger is a fake in memory. It does not recheck access or approval, or lock a credit total across proposals. The order book holds one proposal per order.
+- A background reconciliation job, or a reviewer's screen for credits that stay pending.
 - A signed approval. Approval is held by the server and checked against the proposal, amount, revision and expiry.
 - Currency handling beyond US cents, or a way to reject or replace a proposal.
 
