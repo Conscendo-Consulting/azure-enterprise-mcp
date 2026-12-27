@@ -18,6 +18,10 @@ updates:
     directory: "/src"
     schedule:
       interval: "monthly"
+    ignore:
+      # Its major version follows the .NET release. Move it with the target framework.
+      - dependency-name: "Microsoft.Bcl.Cryptography"
+        update-types: ["version-update:semver-major"]
     groups:
       compatible:
         update-types: ["minor", "patch"]
