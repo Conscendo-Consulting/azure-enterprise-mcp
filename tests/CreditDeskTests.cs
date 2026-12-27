@@ -48,6 +48,74 @@ public class CreditDeskTests
     }
 
     [Theory]
+    [InlineData("south", 1200, 2)]
+    [InlineData("north", 700, 2)]
+    [InlineData("north", 1200, 0)]
+    [InlineData("north", 1300, 2)]
+    public void RestartRejectsChangedOrderWithoutReplacingTheSnapshot(string account, int fee, int days)
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "test.ledger");
+            Order original = new("42", "north", 1200, 2);
+            Proposal pending;
+            using (var file = new ProposalFile(path))
+                pending = new CreditDesk(_clock, [original], file).Propose("north", "rep", "42", 800);
+
+            using var reopened = new ProposalFile(path);
+            Assert.Throws<InvalidDataException>(() => new CreditDesk(_clock, [new("42", account, fee, days)], reopened));
+            Assert.Throws<InvalidDataException>(() => new CreditDesk(_clock, [], reopened));
+            var recovered = new CreditDesk(_clock, [original], reopened);
+            Assert.Equal(pending, recovered.Inspect("north", "42", pending.Id));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LegacySnapshotCannotSilentlyInheritAnAccount()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "test.ledger");
+            var legacy = new Dictionary<string, Proposal> { ["42"] = _request };
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(legacy));
+            using var file = new ProposalFile(path);
+            Assert.Throws<InvalidDataException>(() => new CreditDesk(_clock, [new("42", "north", 1200, 2)], file));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FailedWriteLeavesThePreviousRevisionAvailable()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "test.ledger");
+            using var file = new ProposalFile(path);
+            var desk = new CreditDesk(_clock, [new("42", "north", 1200, 2)], file);
+            var pending = desk.Propose("north", "rep", "42", 800);
+            Directory.CreateDirectory(path + ".tmp");
+            Assert.Throws<UnauthorizedAccessException>(() => desk.Approve("north", "lead", "42", pending.Id, 800, 0));
+            Assert.Equal(pending, desk.Inspect("north", "42", pending.Id));
+            Directory.Delete(path + ".tmp");
+            Assert.Equal(1, desk.Approve("north", "lead", "42", pending.Id, 800, 0).Revision);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData("south", "42", 800)]
     [InlineData("north", "42", 1201)]
     [InlineData("north", "42", 0)]
