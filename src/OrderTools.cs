@@ -11,16 +11,16 @@ public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, IL
     private ClaimsPrincipal Caller => context.HttpContext!.User;
     private Guid Agent => Guid.Parse(Caller.FindFirstValue("oid")!);
 
-    [McpServerTool(Name = "lookup_order"), Description("Read shipping cost in USD cents and days late.")]
-    public Order Lookup(string orderId) =>
-        Explain("lookup_order", () => desk.Lookup(Program.Account, orderId));
+    [McpServerTool(Name = "lookup_order"), Description("Check an order's shipping fee, days late, largest eligible credit in USD cents and policy version.")]
+    public Eligibility Lookup(string orderId) =>
+        Explain("lookup_order", () => desk.Check(Program.Account, orderId));
 
-    [McpServerTool(Name = "propose_credit"), Description("Request a shipping credit in USD cents. A supervisor must approve separately.")]
-    public Proposal Propose(string orderId, int cents) => Explain("propose_credit", () =>
+    [McpServerTool(Name = "propose_credit"), Description("Request a shipping credit in USD cents. A supervisor must approve separately. The reply's status says whether it is awaiting approval.")]
+    public ProposalReply Propose(string orderId, int cents) => Explain("propose_credit", () =>
     {
         var proposal = desk.Propose(Program.Account, Agent.ToString(), orderId, cents);
         log.LogInformation("Proposal {ProposalId} for {Cents} cents returned to {Caller}", proposal.Id, proposal.Cents, Agent);
-        return proposal;
+        return desk.Describe(proposal);
     });
 
     [McpServerTool(Name = "issue_credit"), Description("Issue the approved credit once or return its existing receipt.")]
