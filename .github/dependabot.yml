@@ -30,6 +30,10 @@ updates:
     directory: "/src"
     schedule:
       interval: "monthly"
+    ignore:
+      # A new major image lacks the runtime the app targets. Move it with the target framework.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
     groups:
       compatible:
         update-types: ["minor", "patch"]
