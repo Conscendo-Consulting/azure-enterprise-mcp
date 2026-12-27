@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Update the MCP C# SDK from 2.4.1 to 2.5.0.
+
 ## 0.2.1
 
 - Check the saved account, order, shipping fee and delay before restoring proposals.
