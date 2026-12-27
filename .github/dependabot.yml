@@ -14,21 +14,15 @@ updates:
     groups:
       compatible:
         update-types: ["minor", "patch"]
+  # One entry at the solution, so a package change can refresh both lock files.
   - package-ecosystem: "nuget"
-    directory: "/src"
+    directory: "/"
     schedule:
       interval: "monthly"
     ignore:
       # Its major version follows the .NET release. Move it with the target framework.
       - dependency-name: "Microsoft.Bcl.Cryptography"
         update-types: ["version-update:semver-major"]
-    groups:
-      compatible:
-        update-types: ["minor", "patch"]
-  - package-ecosystem: "nuget"
-    directory: "/tests"
-    schedule:
-      interval: "monthly"
     groups:
       compatible:
         update-types: ["minor", "patch"]
