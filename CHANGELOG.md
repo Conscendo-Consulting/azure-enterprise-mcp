@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Register the Azure resource providers the deployment needs, which AzureRM 5 no longer does by default.
+
 ## 0.3.0
 
 **Before deployment**, configure both identity settings and the new approval grant. The Azure sandbox adds a billable Log Analytics workspace. [Upgrade and recovery](docs/operations.md#upgrade-and-recovery)
