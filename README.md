@@ -15,6 +15,8 @@ This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a syn
 
 ```mermaid
 sequenceDiagram
+    accTitle: Independent approval of a shipping credit
+    accDescr: The first issuance fails. A supervisor approves the reviewed revision and retrying issuance returns the original receipt.
     participant A as Representative via MCP
     participant S as Credit desk
     participant H as Supervisor via HTTP
