@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Client change**. `lookup_order` returns the largest eligible credit and the policy version, and no longer returns the account name. `propose_credit` adds a `status` of `awaiting approval`, `approved` or `issued`.
 - Register the Azure resource providers the deployment needs, which AzureRM 5 no longer does by default.
 
 ## 0.3.0

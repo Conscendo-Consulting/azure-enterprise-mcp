@@ -6,11 +6,20 @@ public sealed record Receipt(Guid Id, string Agent, DateTimeOffset Issued);
 public sealed record Proposal(Guid Id, string OrderId, int Cents, string RequestedBy,
     int Revision = 0, Approval? Approval = null, Receipt? Receipt = null);
 
+/// <summary>What an order can be credited, and under which version of the rule.</summary>
+public sealed record Eligibility(string Id, int ShippingCents, int DaysLate, int MaxCreditCents, string PolicyVersion);
+/// <summary>A proposal as the agent sees it. Status is worked out on each reply and never stored.</summary>
+public sealed record ProposalReply(Guid Id, string OrderId, int Cents, string RequestedBy,
+    int Revision, Approval? Approval, Receipt? Receipt, string Status);
+
 public sealed class CreditDenied(string reason) : Exception(reason);
 
 /// <summary>One process owns the synthetic order book. All transitions share one lock.</summary>
 public sealed class CreditDesk
 {
+    /// <summary>Change this whenever the eligibility rule changes.</summary>
+    public const string PolicyVersion = "late-shipping-1";
+
     private readonly Dictionary<string, Order> _orders;
     private readonly TimeProvider _clock;
     private readonly ProposalFile? _snapshot;
@@ -29,10 +38,25 @@ public sealed class CreditDesk
         !string.IsNullOrWhiteSpace(orderId) && _orders.TryGetValue(orderId, out var order) && order.Account == account
             ? order : throw new CreditDenied("Order unavailable.");
 
+    public Eligibility Check(string account, string orderId)
+    {
+        var order = Lookup(account, orderId);
+        return new(order.Id, order.ShippingCents, order.DaysLate, MaxCredit(order), PolicyVersion);
+    }
+
+    // A late shipment can be credited up to its shipping fee.
+    private static int MaxCredit(Order order) => order.DaysLate < 1 ? 0 : order.ShippingCents;
+
+    public ProposalReply Describe(Proposal proposal) => new(proposal.Id, proposal.OrderId, proposal.Cents,
+        proposal.RequestedBy, proposal.Revision, proposal.Approval, proposal.Receipt,
+        proposal.Receipt is not null ? "issued"
+            : proposal.Approval?.Expires > _clock.GetUtcNow() ? "approved"
+            : "awaiting approval");
+
     public Proposal Propose(string account, string agent, string orderId, int cents)
     {
         var order = Lookup(account, orderId);
-        if (order.DaysLate < 1 || cents <= 0 || cents > order.ShippingCents)
+        if (cents <= 0 || cents > MaxCredit(order))
             throw new CreditDenied("Credit exceeds the eligible shipping charge.");
 
         lock (_gate)

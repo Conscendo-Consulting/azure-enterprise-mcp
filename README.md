@@ -8,6 +8,18 @@ A shipment arrived two days late. A representative asks an assistant for an $8 c
 
 This .NET 10 sample uses the MCP C# SDK and ASP.NET Core. Issuance records a synthetic receipt in memory. No money moves.
 
+## At a glance
+
+| | |
+|---|---|
+| **Decision** | Let the agent propose and issue a credit, and keep approval on a separate endpoint that no tool can reach. |
+| **Tradeoff** | Supervisors need their own application and permission, which is more identity setup than a single client. |
+| **How to check it** | Run `dotnet test`. An early issue is refused, the agent cannot approve and a retry returns one receipt. |
+| **Left out** | A billing API, uncertain payment outcomes and replacing a proposal. |
+| **Status** | An illustrative example with synthetic data, not client work. CI tests run offline and against mocks and do not deploy to Azure. |
+
+[Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) is the fuller design behind this sample.
+
 ![Bind supervisor approval to the reviewed proposal revision](docs/architecture.svg)
 
 <details>
@@ -21,7 +33,7 @@ sequenceDiagram
     participant S as Credit desk
     participant H as Supervisor via HTTP
     A->>S: propose_credit ORD-42, 800 cents
-    S-->>A: Proposal ID
+    S-->>A: Proposal ID, awaiting approval
     A->>S: issue_credit
     S-->>A: Denied
     H->>S: GET proposal and order
@@ -51,11 +63,13 @@ The console demo uses synthetic actors and bypasses HTTP authentication. It prin
 
 | Entry point | Input | Authority |
 | --- | --- | --- |
-| `lookup_order` | orderId | Representative with `Orders.Access` |
-| `propose_credit` | orderId, cents | Representative with `Orders.Access` |
+| `lookup_order` returns the shipping fee, days late, maximum credit and policy version | orderId | Representative with `Orders.Access` |
+| `propose_credit` returns `awaiting approval`, `approved` or `issued` | orderId, cents | Representative with `Orders.Access` |
 | `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor with `Orders.Approve` |
 | `POST /approvals` | orderId, proposalId, cents, revision | Supervisor with `Orders.Approve` |
 | `issue_credit` | orderId, proposalId | Original representative with `Orders.Access` |
+
+**Upgrading an MCP client?** Remove `account` from the required fields in your `lookup_order` response schema. The server still checks the account. Use `maxCreditCents` for the eligible amount and `policyVersion` to identify the rule. An identical `propose_credit` retry returns the current status. An expired approval returns to `awaiting approval` unless the credit was already issued.
 
 ## Architecture decisions
 
@@ -73,7 +87,17 @@ dotnet run --project src -- --demo
 
 ## What this sample leaves out
 
-[Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) describes the fuller design. This sample keeps the approval boundary and retry behavior. It does not include a billing API, a "confirmation pending" result for uncertain payments, or a way to reject or replace a proposal.
+This sample keeps the approval boundary and retry behavior of [the fuller design](https://conscendoconsulting.com/insights/mcp-business-actions/). It does not include:
+
+- A billing API keyed on account and proposal ID, or a limit across several proposals. The order book holds one proposal per order.
+- A "confirmation pending" result and reconciliation for uncertain payments.
+- A signed approval. Approval is held by the server and checked against the proposal, amount, revision and expiry.
+- Currency handling beyond US cents, or a way to reject or replace a proposal.
+
+## From conscendo
+
+- [An enterprise agent with delegated tools](https://conscendoconsulting.com/insights/enterprise-agents/) applies the same rule: the system that owns the transaction authorizes it.
+- [MCP server development](https://conscendoconsulting.com/services/business-mcp-servers/) and [AI application security](https://conscendoconsulting.com/services/ai-security/) describe how we deliver it.
 
 ## Further reading
 

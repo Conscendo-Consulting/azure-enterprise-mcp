@@ -147,6 +147,28 @@ public class CreditDeskTests
     }
 
     [Fact]
+    public void EligibilityNamesTheLimitAndPolicyVersion()
+    {
+        var late = _desk.Check("north", "42");
+        Assert.Equal((1200, CreditDesk.PolicyVersion), (late.MaxCreditCents, late.PolicyVersion));
+        Assert.Equal(0, _desk.Check("north", "43").MaxCreditCents);
+        Assert.Throws<CreditDenied>(() => _desk.Check("south", "42"));
+    }
+
+    [Fact]
+    public void StatusFollowsTheApprovalAndReceipt()
+    {
+        Assert.Equal("awaiting approval", _desk.Describe(_request).Status);
+        var approved = Approve();
+        Assert.Equal("approved", _desk.Describe(approved).Status);
+        _clock.Now = approved.Approval!.Expires;
+        Assert.Equal("awaiting approval", _desk.Describe(approved).Status);
+        _desk.Approve("north", "lead", "42", _request.Id, 800, approved.Revision);
+        Issue();
+        Assert.Equal("issued", _desk.Describe(_desk.Inspect("north", "42", _request.Id)).Status);
+    }
+
+    [Fact]
     public async Task ConcurrentRetriesReturnOneReceipt()
     {
         Assert.Equal(_request, _desk.Propose("north", "rep", "42", 800));

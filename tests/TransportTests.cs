@@ -79,10 +79,18 @@ public class TransportTests
         var tools = await client.ListToolsAsync();
         Assert.Equal(["issue_credit", "lookup_order", "propose_credit"], tools.Select(t => t.Name).Order());
 
+        var checkedOrder = await client.CallToolAsync("lookup_order",
+            new Dictionary<string, object?> { ["orderId"] = "ORD-42" });
+        var eligibility = JsonSerializer.Deserialize<Eligibility>(
+            Assert.IsType<TextContentBlock>(checkedOrder.Content.Single()).Text, JsonSerializerOptions.Web)!;
+        Assert.Equal((1200, CreditDesk.PolicyVersion), (eligibility.MaxCreditCents, eligibility.PolicyVersion));
+
         var result = await client.CallToolAsync("propose_credit",
             new Dictionary<string, object?> { ["orderId"] = "ORD-42", ["cents"] = 800 });
         var text = Assert.IsType<TextContentBlock>(result.Content.Single()).Text;
         var proposal = JsonSerializer.Deserialize<Proposal>(text, JsonSerializerOptions.Web)!;
+        Assert.Equal("awaiting approval",
+            JsonSerializer.Deserialize<ProposalReply>(text, JsonSerializerOptions.Web)!.Status);
         var conflict = await client.CallToolAsync("propose_credit",
             new Dictionary<string, object?> { ["orderId"] = "ORD-42", ["cents"] = 900 });
         Assert.True(conflict.IsError);
