@@ -1,23 +1,47 @@
 using System.ComponentModel;
 using System.Security.Claims;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace Credits;
 
 [McpServerToolType]
-public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context)
+public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, ILogger<OrderTools> log)
 {
     private ClaimsPrincipal Caller => context.HttpContext!.User;
-    private string Agent => Guid.Parse(Caller.FindFirstValue("oid")!).ToString();
+    private Guid Agent => Guid.Parse(Caller.FindFirstValue("oid")!);
 
     [McpServerTool(Name = "lookup_order"), Description("Read shipping cost in USD cents and days late.")]
-    public Order Lookup(string orderId) => desk.Lookup(Program.Account, orderId);
+    public Order Lookup(string orderId) =>
+        Explain("lookup_order", () => desk.Lookup(Program.Account, orderId));
 
     [McpServerTool(Name = "propose_credit"), Description("Request a shipping credit in USD cents. A supervisor must approve separately.")]
-    public Proposal Propose(string orderId, int cents) =>
-        desk.Propose(Program.Account, Agent, orderId, cents);
+    public Proposal Propose(string orderId, int cents) => Explain("propose_credit", () =>
+    {
+        var proposal = desk.Propose(Program.Account, Agent.ToString(), orderId, cents);
+        log.LogInformation("Proposal {ProposalId} for {Cents} cents returned to {Caller}", proposal.Id, proposal.Cents, Agent);
+        return proposal;
+    });
 
     [McpServerTool(Name = "issue_credit"), Description("Issue the approved credit once or return its existing receipt.")]
-    public Receipt Issue(string orderId, Guid proposalId) =>
-        desk.Issue(Program.Account, Agent, orderId, proposalId);
+    public Receipt Issue(string orderId, Guid proposalId) => Explain("issue_credit", () =>
+    {
+        var receipt = desk.Issue(Program.Account, Agent.ToString(), orderId, proposalId);
+        log.LogInformation("Receipt {ReceiptId} for proposal {ProposalId} returned to {Caller}", receipt.Id, proposalId, Agent);
+        return receipt;
+    });
+
+    // The SDK hides exception text from clients. A refusal reason is fixed text written for the caller.
+    private T Explain<T>(string tool, Func<T> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (CreditDenied denied)
+        {
+            log.LogWarning("Refused {Tool} for {Caller}: {Reason}", tool, Agent, denied.Message);
+            throw new McpException(denied.Message);
+        }
+    }
 }

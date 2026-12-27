@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Action needed**. Approval now requires the `Orders.Approve` scope. Add it to the API registration and grant it only to the approval application.
+- Return the reason for a refused tool call to the agent.
+- Log proposals, approvals, issues and refusals, and keep them in Log Analytics in the Azure sandbox.
+- Stop at startup when `TenantId` or `Audience` is missing, and start the container in CI.
 - Added mock-provider Terraform tests for HTTPS ingress, the single replica and pinned images. Dependabot now watches the container base images.
 - Update the MCP C# SDK from 2.4.1 to 2.5.0.
 

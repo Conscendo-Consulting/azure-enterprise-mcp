@@ -47,15 +47,15 @@ The console path prints a proposal, an approval and a receipt. For the protocol 
 
 | Entry point | Input | Authority |
 | --- | --- | --- |
-| `lookup_order` | orderId | Representative |
-| `propose_credit` | orderId, cents | Representative |
-| `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor |
-| `POST /approvals` | orderId, proposalId, cents, revision | Supervisor |
-| `issue_credit` | orderId, proposalId | Original representative |
+| `lookup_order` | orderId | Representative with `Orders.Access` |
+| `propose_credit` | orderId, cents | Representative with `Orders.Access` |
+| `GET /proposals/{orderId}/{id}` | Order and proposal IDs | Supervisor with `Orders.Approve` |
+| `POST /approvals` | orderId, proposalId, cents, revision | Supervisor with `Orders.Approve` |
+| `issue_credit` | orderId, proposalId | Original representative with `Orders.Access` |
 
 ## Architecture decisions
 
-**01 · Keep approval outside the tool catalog.** [OrderTools](src/OrderTools.cs) accepts business inputs. [The HTTP host](src/Program.cs) takes the actor from the validated token and binds this installation to one account. Even a user holding both roles cannot approve their own proposal. No prompt can extend the policy.
+**01 · Keep approval outside the tool catalog.** [OrderTools](src/OrderTools.cs) accepts business inputs. [The HTTP host](src/Program.cs) takes the actor from the validated token and binds this installation to one account. Approval needs the `Orders.Approve` scope, which the agent's client is never granted. Even a user holding both roles cannot approve their own proposal. No prompt can extend the policy.
 
 **02 · Serialize one transition at a time.** [CreditDesk](src/CreditDesk.cs) owns immutable snapshots, one proposal per order and a clock. Retrying approval cannot extend a live grant. Retrying issuance after expiry returns a completed receipt. The sample intentionally excludes cancellations, split credits and replacement proposals.
 
@@ -66,6 +66,10 @@ export DEMO_LEDGER="$(mktemp -d)/sample.ledger"
 dotnet run --project src -- --demo
 dotnet run --project src -- --demo
 ```
+
+## What this sample leaves out
+
+[Design an MCP tool around a business decision](https://conscendoconsulting.com/insights/mcp-business-actions/) describes the fuller design. This sample keeps the approval boundary and retry behavior. It does not include a billing API, a "confirmation pending" result for uncertain payments, or a way to reject or replace a proposal.
 
 ## Further reading
 

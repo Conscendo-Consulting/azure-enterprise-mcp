@@ -3,6 +3,9 @@ mock_provider "azurerm" {
   mock_data "azurerm_client_config" {
     defaults = { tenant_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }
   }
+  mock_resource "azurerm_log_analytics_workspace" {
+    defaults = { id = "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg/providers/Microsoft.OperationalInsights/workspaces/logs" }
+  }
   mock_resource "azurerm_container_app_environment" {
     defaults = { id = "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg/providers/Microsoft.App/managedEnvironments/env" }
   }
@@ -22,6 +25,13 @@ run "single_replica_https" {
   assert {
     condition     = azurerm_container_app.credits.template[0].min_replicas == 1 && azurerm_container_app.credits.template[0].max_replicas == 1 && azurerm_container_app.credits.revision_mode == "Single"
     error_message = "Keep exactly one replica while state is in memory."
+  }
+}
+run "keeps_logs" {
+  command = plan
+  assert {
+    condition     = azurerm_container_app_environment.demo.logs_destination == "log-analytics" && azurerm_log_analytics_workspace.demo.retention_in_days >= 30
+    error_message = "Keep approval and refusal records for at least 30 days."
   }
 }
 run "reject_mutable_tag" {

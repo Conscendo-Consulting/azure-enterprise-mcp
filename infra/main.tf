@@ -16,10 +16,22 @@ variable "image" {
   }
 }
 
-resource "azurerm_container_app_environment" "demo" {
-  name                = "${var.name}-env"
+# Keeps the audit trail of proposals, approvals, issues and refusals.
+resource "azurerm_log_analytics_workspace" "demo" {
+  name                = "${var.name}-logs"
   location            = azurerm_resource_group.demo.location
   resource_group_name = azurerm_resource_group.demo.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 1 # Caps sandbox cost. Logs are dropped once it is reached.
+}
+
+resource "azurerm_container_app_environment" "demo" {
+  name                       = "${var.name}-env"
+  location                   = azurerm_resource_group.demo.location
+  resource_group_name        = azurerm_resource_group.demo.name
+  logs_destination           = "log-analytics"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.demo.id
 }
 
 resource "azurerm_container_app" "credits" {
