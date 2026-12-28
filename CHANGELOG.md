@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 · 2026-12-27
 
-- **Client change**. `issue_credit` can return `confirmation pending` with no receipt, and `propose_credit` can report that status. The reply adds `proposalId` and `status` and keeps `id`, `agent` and `issued`.
+- **Client change.** `issue_credit` can return `confirmation pending` with no receipt, and `propose_credit` can report that status. The reply adds `proposalId` and `status` and keeps `id`, `agent` and `issued`.
 - Save each billing attempt before calling a fake billing service, and reconcile a lost reply without paying twice.
-- `lookup_order` adds `deliveryDate`.
+- `lookup_order` adds `deliveryDate`. A stored delivery date must match the configured order.
+- Reconcile pending attempts before rolling back to 0.4.0. See [upgrade and recovery](docs/operations.md#upgrade-and-recovery).
 
 ## 0.4.0 · 2026-12-27
 
