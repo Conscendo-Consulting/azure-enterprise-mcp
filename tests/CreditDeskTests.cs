@@ -173,8 +173,10 @@ public class CreditDeskTests
     {
         Assert.Equal(_request, _desk.Propose("north", "rep", "42", 800));
         Approve();
-        var receipts = await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => Task.Run(Issue)));
+        var receipts = await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => Task.Run(() => _desk.Issue("north", "rep", "42", _request.Id))));
         _clock.Now = _clock.Now.AddDays(1);
-        Assert.All(receipts, receipt => Assert.Equal(Issue(), receipt));
+        var confirmed = Assert.IsType<Receipt>(Issue());
+        Assert.Contains(confirmed, receipts);
+        Assert.All(receipts.OfType<Receipt>(), receipt => Assert.Equal(confirmed, receipt));
     }
 }

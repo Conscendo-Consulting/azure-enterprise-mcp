@@ -13,7 +13,7 @@ if (demo)
 {
     var request = desk.Propose(Program.Account, "rep", "ORD-42", 800);
     Console.WriteLine(request);
-    if (request.Receipt is null && (request.Approval is null || request.Approval.Expires <= DateTimeOffset.UtcNow))
+    if (request.Receipt is null && request.Submitted is null && (request.Approval is null || request.Approval.Expires <= DateTimeOffset.UtcNow))
         Console.WriteLine(desk.Approve(Program.Account, "lead", request.OrderId, request.Id, request.Cents, request.Revision));
     var receipt = desk.Issue(Program.Account, "rep", request.OrderId, request.Id);
     if (receipt is null)

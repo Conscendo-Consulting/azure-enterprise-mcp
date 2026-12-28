@@ -19,7 +19,7 @@ public sealed class ProposalFile(string path) : IDisposable
             Dictionary<string, Proposal> proposals = [];
             foreach (var (key, entry) in entries)
             {
-                if (!orders.TryGetValue(key, out var order) || entry?.Order is null || entry.Order with { Delivered = order.Delivered } != order ||
+                if (!orders.TryGetValue(key, out var order) || entry?.Order is null || entry.Order with { Delivered = entry.Order.Delivered ?? order.Delivered } != order ||
                     entry.Proposal is not { } proposal || proposal.OrderId != key ||
                     proposal.Id == Guid.Empty || string.IsNullOrWhiteSpace(proposal.RequestedBy) ||
                     order.DaysLate < 1 || proposal.Cents <= 0 || proposal.Cents > order.ShippingCents)
