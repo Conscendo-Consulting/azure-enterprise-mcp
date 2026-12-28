@@ -6,14 +6,23 @@ using ModelContextProtocol.AspNetCore;
 var demo = args is ["--demo"];
 var ledger = Environment.GetEnvironmentVariable(demo ? "DEMO_LEDGER" : "CREDIT_LEDGER");
 using var snapshot = string.IsNullOrWhiteSpace(ledger) ? null : new ProposalFile(ledger);
-var desk = new CreditDesk(TimeProvider.System, [new("ORD-42", Program.Account, 1200, 2)], snapshot);
+// The demo loses billing's first reply. The server's fake ledger answers normally.
+var billing = new FakeBilling(TimeProvider.System, loseFirstReply: demo);
+var desk = new CreditDesk(TimeProvider.System, [new("ORD-42", Program.Account, 1200, 2, new DateOnly(2026, 12, 1))], snapshot, billing);
 if (demo)
 {
     var request = desk.Propose(Program.Account, "rep", "ORD-42", 800);
     Console.WriteLine(request);
-    if (request.Receipt is null && (request.Approval is null || request.Approval.Expires <= DateTimeOffset.UtcNow))
+    if (request.Receipt is null && request.Submitted is null && (request.Approval is null || request.Approval.Expires <= DateTimeOffset.UtcNow))
         Console.WriteLine(desk.Approve(Program.Account, "lead", request.OrderId, request.Id, request.Cents, request.Revision));
-    Console.WriteLine(desk.Issue(Program.Account, "rep", request.OrderId, request.Id));
+    var receipt = desk.Issue(Program.Account, "rep", request.OrderId, request.Id);
+    if (receipt is null)
+    {
+        Console.WriteLine("Confirmation pending. Asking billing again without paying again.");
+        receipt = desk.Issue(Program.Account, "rep", request.OrderId, request.Id);
+    }
+    Console.WriteLine(receipt?.ToString() ?? "Still pending. A person has to check billing.");
+    Console.WriteLine($"Credits in billing this run: {billing.Credits}");
     return;
 }
 

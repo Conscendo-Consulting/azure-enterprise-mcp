@@ -11,7 +11,7 @@ public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, IL
     private ClaimsPrincipal Caller => context.HttpContext!.User;
     private Guid Agent => Guid.Parse(Caller.FindFirstValue("oid")!);
 
-    [McpServerTool(Name = "lookup_order"), Description("Check an order's shipping fee, days late, largest eligible credit in USD cents and policy version.")]
+    [McpServerTool(Name = "lookup_order"), Description("Check an order's delivery date, shipping fee, days late, largest eligible credit in USD cents and policy version.")]
     public Eligibility Lookup(string orderId) =>
         Explain("lookup_order", () => desk.Check(Program.Account, orderId));
 
@@ -23,12 +23,16 @@ public sealed class OrderTools(CreditDesk desk, IHttpContextAccessor context, IL
         return desk.Describe(proposal);
     });
 
-    [McpServerTool(Name = "issue_credit"), Description("Issue the approved credit once or return its existing receipt.")]
-    public Receipt Issue(string orderId, Guid proposalId) => Explain("issue_credit", () =>
+    [McpServerTool(Name = "issue_credit"), Description("Issue the approved credit once or return its existing receipt. If the status is 'confirmation pending', do not say the credit failed or succeeded. Call again later with the same proposal.")]
+    public IssueReply Issue(string orderId, Guid proposalId) => Explain("issue_credit", () =>
     {
-        var receipt = desk.Issue(Program.Account, Agent.ToString(), orderId, proposalId);
+        if (desk.Issue(Program.Account, Agent.ToString(), orderId, proposalId) is not { } receipt)
+        {
+            log.LogWarning("Confirmation pending for proposal {ProposalId} requested by {Caller}", proposalId, Agent);
+            return new IssueReply(proposalId, "confirmation pending", null, null, null);
+        }
         log.LogInformation("Receipt {ReceiptId} for proposal {ProposalId} returned to {Caller}", receipt.Id, proposalId, Agent);
-        return receipt;
+        return new IssueReply(proposalId, "issued", receipt.Id, receipt.Agent, receipt.Issued);
     }, proposalId);
 
     // The SDK hides exception text from clients. A refusal reason is fixed text written for the caller.
